@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#100b18">
+<title>KAZURA CAMERA</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:dark;--bg:#100b18;--purple:#a855f7;--pink:#d8b4fe;--text:#f8f4ff}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(circle at 50% -20%,#3b1760 0,var(--bg) 48%);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+.app{max-width:520px;margin:auto;padding:18px 16px 28px}.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.brand{font-size:25px;font-weight:900;letter-spacing:2px}.brand span{color:var(--purple)}.tag{font-size:10px;letter-spacing:1.5px;color:var(--pink);border:1px solid #7135a3;padding:6px 9px;border-radius:20px}
+.preview{position:relative;background:#08060b;border:1px solid #4b2670;border-radius:22px;overflow:hidden;aspect-ratio:3/4;display:grid;place-items:center;box-shadow:0 15px 45px #0008}
+video{width:100%;height:100%;object-fit:cover;display:none}canvas{display:none}
+.grid-overlay{position:absolute;inset:0;display:none;pointer-events:none;background:linear-gradient(to right,transparent 33.1%,#ffffff70 33.3%,transparent 33.6%,transparent 66.4%,#ffffff70 66.6%,transparent 66.9%),linear-gradient(to bottom,transparent 33.1%,#ffffff70 33.3%,transparent 33.6%,transparent 66.4%,#ffffff70 66.6%,transparent 66.9%)}
+.placeholder{text-align:center;padding:24px;color:#cbb5df}.cam{font-size:48px;margin-bottom:10px}.hint{font-size:12px;color:#a994bb;line-height:1.5}
+.status{position:absolute;top:12px;left:12px;background:#100b18c9;border:1px solid #ffffff22;border-radius:20px;padding:6px 10px;font-size:11px}
+.controls{display:flex;gap:10px;margin:14px 0}.btn{border:0;border-radius:14px;padding:13px 15px;font-weight:750;color:white;background:#342044;flex:1;font-size:14px}.btn.primary{background:linear-gradient(135deg,#9333ea,#6d28d9)}.btn:disabled{opacity:.45}
+.modes{display:flex;gap:8px;margin:12px 0}.mode{flex:1;border:1px solid #4b3260;background:none;border-radius:12px;padding:10px;color:#cbb5df;font-size:12px}.mode.active{background:#54227b;border-color:#b66cff;color:white}
+.panel{background:#1b1326;border:1px solid #3b2850;border-radius:18px;padding:14px;margin-top:14px}.panel h2{font-size:14px;margin:0 0 12px;color:#e9d5ff}
+.range-row{display:flex;align-items:center;gap:10px;margin:12px 0}.range-row label{font-size:12px;color:var(--pink);min-width:82px}.range-row input{width:100%;accent-color:var(--purple)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.field{background:var(--bg);border-radius:12px;padding:10px;min-width:0}.field label{display:block;font-size:10px;color:#bca6d0;margin-bottom:6px}.field select{width:100%;background:#241630;color:white;border:1px solid #55356e;border-radius:8px;padding:7px;font-size:12px}
+.note,.tiny{font-size:11px;color:#bca6d0;line-height:1.5}
+.gallery{display:flex;gap:8px;flex-wrap:wrap}.gallery a{color:#e9d5ff;font-size:12px;background:#30203e;padding:8px 10px;border-radius:9px;text-decoration:none}
+#message{font-size:12px;color:var(--pink);min-height:18px;margin:8px 2px}
+</style>
+</head>
+<body>
+<main class="app">
+<header class="top"><div class="brand">KAZURA<span>.</span></div><div class="tag">CAMERA PRO</div></header>
+<section class="preview">
+ <div class="placeholder" id="placeholder"><div class="cam">📷</div><strong>Sua câmera começa aqui</strong><p class="hint">Toque em “Abrir câmera” e permita o acesso à câmera e ao microfone.</p></div>
+ <video id="video" autoplay playsinline muted></video><canvas id="canvas"></canvas>
+ <div class="grid-overlay" id="gridOverlay"></div><div class="status" id="status">CÂMERA DESLIGADA</div>
+</section>
+<div id="message">Dica: abra em um endereço HTTPS no Chrome.</div>
+<div class="controls"><button class="btn primary" id="start">Abrir câmera</button><button class="btn" id="switch" disabled>Virar câmera</button></div>
+<div class="modes"><button class="mode active" id="photoMode">FOTO</button><button class="mode" id="videoMode">VÍDEO</button><button class="mode" id="proMode">MODO PRO</button></div>
+<div class="controls"><button class="btn primary" id="capture" disabled>● Fotografar</button><button class="btn primary" id="record" disabled hidden>▶ Gravar vídeo</button></div>
+<section class="panel"><h2>FERRAMENTAS RÁPIDAS</h2>
+ <div class="range-row"><label for="zoom">Zoom <b id="zoomValue">1.0×</b></label><input id="zoom" type="range" min="1" max="1" step="0.1" value="1" disabled></div>
+ <div class="range-row"><label for="exposure">Exposição <b id="exposureValue">0</b></label><input id="exposure" type="range" min="-2" max="2" step="0.5" value="0" disabled></div>
+ <div class="grid"><button class="btn" id="timer">Temporizador: off</button><button class="btn" id="gridToggle">Grade: off</button><button class="btn" id="flash" disabled>Flash: off</button></div>
+ <p class="tiny" id="supportInfo">Os controles são ativados conforme o suporte do aparelho e navegador.</p>
+</section>
+<section class="panel" id="proPanel" hidden><h2>CONTROLES PRO (em breve)</h2>
+ <div class="grid">
+  <div class="field"><label>ISO</label><select disabled><option>Automático</option></select></div>
+  <div class="field"><label>OBTURADOR</label><select disabled><option>Automático</option></select></div>
+  <div class="field"><label>BALANÇO BRANCO</label><select disabled><option>Automático</option></select></div>
+ </div>
+ <p class="note">ISO, obturador e balanço de branco manuais ainda não funcionam nesta versão.</p>
+</section>
+<section class="panel"><h2>CAPTURAS</h2><div class="gallery" id="gallery"><span class="hint">Suas fotos e vídeos aparecerão aqui.</span></div></section>
+<p class="note">As capturas são processadas no próprio navegador. Baixe antes de fechar a página.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const video=$('video'),statusEl=$('status'),msg=$('message'),startBtn=$('start'),switchBtn=$('switch'),captureBtn=$('capture'),recordBtn=$('record'),zoom=$('zoom'),exposure=$('exposure'),flashBtn=$('flash');
+let stream=null,facing='environment',recorder=null,chunks=[],recording=false,busy=false,timerSeconds=0,torchOn=false,gridOn=false,mode='photoMode';
+const track=()=>stream?.getVideoTracks()[0];
+const say=t=>msg.textContent=t;
+async function setTrack(s){try{await track()?.applyConstraints({advanced:[s]});return true}catch(e){return false}}
+function refresh(){
+ startBtn.disabled=busy;switchBtn.disabled=busy||!stream;
+ captureBtn.disabled=busy||!stream;recordBtn.disabled=!stream||(busy&&!recording);
+}
+async function startCamera(){
+ if(!navigator.mediaDevices?.getUserMedia){say('Este local não libera a câmera. Abra em um endereço HTTPS no Chrome.');statusEl.textContent='SEM SUPORTE';return}
+ busy=true;refresh();
+ try{
+  stream?.getTracks().forEach(t=>t.stop());stream=null;
+  const v={facingMode:{ideal:facing}};
+  try{stream=await navigator.mediaDevices.getUserMedia({video:v,audio:true})}
+  catch(e){stream=await navigator.mediaDevices.getUserMedia({video:v,audio:false})}
+  video.srcObject=stream;video.style.display='block';$('placeholder').style.display='none';
+  statusEl.textContent='CÂMERA ATIVA';startBtn.textContent='Reiniciar câmera';
+  const c=track().getCapabilities?.()||{};
+  zoom.disabled=!c.zoom;
+  if(c.zoom){zoom.min=c.zoom.min;zoom.max=c.zoom.max;zoom.step=c.zoom.step||0.1;zoom.value=c.zoom.min}
+  $('zoomValue').textContent=Number(zoom.value).toFixed(1)+'×';
+  const ex=c.exposureCompensation;exposure.disabled=!ex;
+  if(ex){exposure.min=ex.min;exposure.max=ex.max;exposure.step=ex.step||0.5}
+  exposure.value=0;$('exposureValue').textContent='0';
+  flashBtn.disabled=!c.torch;torchOn=false;flashBtn.textContent='Flash: off';
+  $('supportInfo').textContent=`Zoom ${c.zoom?'disponível':'não disponível'} · Exposição ${ex?'disponível':'não disponível'} · Flash ${c.torch?'disponível':'não disponível'}`;
+  say(stream.getAudioTracks().length?'Câmera pronta!':'Câmera pronta, mas sem microfone: os vídeos ficarão sem som.');
+ }catch(e){
+  stream=null;video.style.display='none';$('placeholder').style.display='';statusEl.textContent='SEM ACESSO À CÂMERA';
+  say(e.name==='NotAllowedError'?'Permissão negada. Libere a câmera nas configurações do site.':e.name==='NotFoundError'?'Nenhuma câmera encontrada.':e.name==='NotReadableError'?'A câmera pode estar em uso por outro app. Feche-o e tente de novo.':'Não foi possível abrir a câmera.');
+ }
+ busy=false;refresh();
+}
+startBtn.onclick=startCamera;
+switchBtn.onclick=()=>{facing=facing==='environment'?'user':'environment';startCamera()};
+const texts={photoMode:'Modo FOTO selecionado.',videoMode:'Modo VÍDEO selecionado.',proMode:'Modo PRO: os ajustes manuais ainda não funcionam.'};
+Object.keys(texts).forEach(id=>$(id).onclick=()=>{
+ if(busy){say('Termine a foto ou a gravação antes de mudar de modo.');return}
+ mode=id;
+ document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('active',x.id===id));
+ captureBtn.hidden=mode==='videoMode';recordBtn.hidden=mode==='photoMode';$('proPanel').hidden=mode!=='proMode';
+ say(texts[id]);
+});
+function addCapture(url,name,label){const a=document.createElement('a');a.href=url;a.download=name;a.textContent=label;$('gallery').querySelector('.hint')?.remove();$('gallery').prepend(a)}
+captureBtn.onclick=async()=>{
+ if(busy||!stream)return;
+ busy=true;refresh();
+ for(let n=timerSeconds;n>0;n--){say(`Foto em ${n}…`);await new Promise(r=>setTimeout(r,1000))}
+ const c=$('canvas');
+ if(video.videoWidth){
+  c.width=video.videoWidth;c.height=video.videoHeight;c.getContext('2d').drawImage(video,0,0);
+  c.toBlob(b=>{if(b){addCapture(URL.createObjectURL(b),'Foto KAZURA.jpg','⬇ Foto');say('Foto capturada! Toque em CAPTURAS para baixar.')}},'image/jpeg',.95);
+ }
+ busy=false;refresh();
+};
+function endRecording(){recording=false;busy=false;recordBtn.textContent='▶ Gravar vídeo';statusEl.textContent='CÂMERA ATIVA';refresh()}
+recordBtn.onclick=()=>{
+ if(recording){if(recorder.state!=='inactive')recorder.stop();return}
+ if(!stream||busy)return;
+ try{
+  const type=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
+  recorder=new MediaRecorder(stream,type?{mimeType:type}:{});
+  chunks=[];
+  recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  recorder.onstop=()=>{
+   const blob=new Blob(chunks,{type:recorder.mimeType||type||'video/webm'});
+   if(blob.size){addCapture(URL.createObjectURL(blob),'Video KAZURA.'+(blob.type.includes('mp4')?'mp4':'webm'),'⬇ Vídeo');say('Vídeo pronto. Toque no item para baixar.')}
+   endRecording();
+  };
+  recorder.start();
+ }catch(e){say('Este navegador não oferece gravação compatível.');return}
+ recording=true;busy=true;refresh();recordBtn.textContent='■ Parar gravação';statusEl.textContent='● GRAVANDO';say('Gravando vídeo…');
+};
+zoom.oninput=()=>{$('zoomValue').textContent=Number(zoom.value).toFixed(1)+'×';setTrack({zoom:Number(zoom.value)})};
+exposure.oninput=()=>{$('exposureValue').textContent=exposure.value;setTrack({exposureCompensation:Number(exposure.value)})};
+$('timer').onclick=()=>{const c=[0,3,5,10];timerSeconds=c[(c.indexOf(timerSeconds)+1)%c.length];$('timer').textContent='Temporizador: '+(timerSeconds?timerSeconds+'s':'off')};
+$('gridToggle').onclick=()=>{gridOn=!gridOn;$('gridOverlay').style.display=gridOn?'block':'none';$('gridToggle').textContent='Grade: '+(gridOn?'on':'off')};
+flashBtn.onclick=async()=>{if(await setTrack({torch:!torchOn})){torchOn=!torchOn;flashBtn.textContent='Flash: '+(torchOn?'on':'off')}else say('Flash indisponível neste aparelho.')};
+</script>
+</body>
+</html>
